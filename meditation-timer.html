@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meditation Timer</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Lato:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0e0e0f;
+    --surface: #161618;
+    --surface2: #1e1e21;
+    --border: #2a2a2e;
+    --gold: #c9a84c;
+    --gold-dim: #8a6e2f;
+    --gold-glow: rgba(201,168,76,0.15);
+    --text: #e8e0d0;
+    --text-dim: #7a7060;
+    --text-mid: #b0a890;
+    --danger: #8b3a3a;
+    --radius: 12px;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Lato', sans-serif;
+    font-weight: 300;
+    overflow-x: hidden;
+  }
+
+  body { min-height: 100vh; }
+
+  /* ── Screens ── */
+  .screen {
+    min-height: 100vh;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px 60px;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+  }
+  .screen.active { display: flex; }
+  .screen.visible { opacity: 1; }
+
+  /* ── Setup Screen ── */
+  .setup-header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+  .setup-header h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-size: clamp(2rem, 5vw, 3rem);
+    color: var(--gold);
+    letter-spacing: 0.12em;
+    margin-bottom: 8px;
+  }
+  .setup-header p {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .sections-container {
+    width: 100%;
+    max-width: 560px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 40px;
+  }
+
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .section-card.enabled {
+    border-color: var(--gold-dim);
+    box-shadow: 0 0 0 1px rgba(201,168,76,0.08);
+  }
+  .section-card.disabled { opacity: 0.45; }
+
+  .section-top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+
+  .section-num {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.5rem;
+    color: var(--gold-dim);
+    min-width: 24px;
+    text-align: center;
+  }
+
+  .section-name-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: 'Lato', sans-serif;
+    font-size: 0.95rem;
+    padding: 8px 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .section-name-input:focus { border-color: var(--gold-dim); }
+  .section-name-input::placeholder { color: var(--text-dim); }
+
+  /* Toggle */
+  .toggle {
+    position: relative;
+    width: 42px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute;
+    inset: 0;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.3s, border-color 0.3s;
+  }
+  .toggle-slider::before {
+    content: '';
+    position: absolute;
+    width: 16px; height: 16px;
+    left: 3px; top: 3px;
+    background: var(--text-dim);
+    border-radius: 50%;
+    transition: transform 0.3s, background 0.3s;
+  }
+  .toggle input:checked + .toggle-slider { background: var(--gold-dim); border-color: var(--gold); }
+  .toggle input:checked + .toggle-slider::before { transform: translateX(18px); background: var(--gold); }
+
+  .section-time {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-left: 38px;
+  }
+
+  .time-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .time-label { font-size: 0.75rem; color: var(--text-dim); letter-spacing: 0.06em; }
+  .time-input {
+    width: 58px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 1rem;
+    text-align: center;
+    padding: 6px 4px;
+    outline: none;
+    transition: border-color 0.2s;
+    -moz-appearance: textfield;
+  }
+  .time-input::-webkit-outer-spin-button,
+  .time-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .time-input:focus { border-color: var(--gold-dim); }
+  .time-sep { color: var(--text-dim); font-size: 1.1rem; }
+
+  /* Buttons */
+  .btn {
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: 'Lato', sans-serif;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    transition: all 0.2s;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #9a7030, #c9a84c);
+    color: #0e0e0f;
+    font-size: 0.95rem;
+    padding: 14px 40px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    box-shadow: 0 4px 20px rgba(201,168,76,0.2);
+  }
+  .btn-primary:hover {
+    box-shadow: 0 6px 28px rgba(201,168,76,0.35);
+    transform: translateY(-1px);
+  }
+  .btn-primary:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-mid);
+    font-size: 0.8rem;
+    padding: 8px 20px;
+    text-transform: uppercase;
+  }
+  .btn-ghost:hover { border-color: var(--gold-dim); color: var(--gold); }
+
+  .setup-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+
+  /* ── Timer Screen ── */
+  #timerScreen {
+    position: relative;
+    justify-content: flex-start;
+  }
+
+  .timer-header {
+    text-align: center;
+    margin-bottom: 32px;
+    width: 100%;
+  }
+  .session-label {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .section-name-display {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(1.6rem, 4vw, 2.4rem);
+    color: var(--gold);
+    font-weight: 300;
+    letter-spacing: 0.08em;
+  }
+  .section-progress-label {
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    margin-top: 4px;
+    letter-spacing: 0.06em;
+  }
+
+  /* Breathing circle */
+  .breath-container {
+    position: relative;
+    width: 240px;
+    height: 240px;
+    margin: 0 auto 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .breath-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid var(--gold-dim);
+    opacity: 0;
+    animation: breathe 8s ease-in-out infinite;
+  }
+  .breath-ring:nth-child(1) { width: 100%; height: 100%; animation-delay: 0s; }
+  .breath-ring:nth-child(2) { width: 80%; height: 80%; animation-delay: 1.5s; }
+  .breath-ring:nth-child(3) { width: 60%; height: 60%; animation-delay: 3s; }
+  @keyframes breathe {
+    0%, 100% { opacity: 0; transform: scale(0.92); }
+    50% { opacity: 0.4; transform: scale(1.06); }
+  }
+  .breath-paused .breath-ring { animation-play-state: paused; }
+
+  /* Enso */
+  @keyframes enso-spin {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+  }
+  .enso-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    animation: enso-spin 55s linear infinite;
+    transform-origin: center;
+  }
+  .breath-paused .enso-svg { animation-play-state: paused; }
+
+  /* Zen Scene */
+  .zen-scene {
+    width: 100%;
+    max-width: 380px;
+    height: 130px;
+    margin: 4px auto 20px;
+    opacity: 0;
+    transition: opacity 1.4s ease;
+    flex-shrink: 0;
+  }
+  .zen-scene.visible { opacity: 1; }
+  .zen-scene svg { width: 100%; height: 100%; overflow: visible; }
+
+  .countdown-display {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(3rem, 14vw, 5.5rem);
+    font-weight: 300;
+    color: var(--text);
+    letter-spacing: 0.04em;
+    line-height: 1;
+    text-align: center;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Progress bar */
+  .progress-wrap {
+    width: 100%;
+    max-width: 400px;
+    margin: 0 auto 10px;
+  }
+  .progress-bar-bg {
+    width: 100%;
+    height: 3px;
+    background: var(--surface2);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold-dim), var(--gold));
+    border-radius: 2px;
+    transition: width 0.5s linear;
+    width: 0%;
+  }
+
+  .total-remaining {
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+    margin-bottom: 28px;
+  }
+
+  /* Section list */
+  .section-list {
+    width: 100%;
+    max-width: 400px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 32px;
+  }
+  .section-list-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    transition: all 0.4s ease;
+    background: var(--surface);
+  }
+  .section-list-item.active {
+    border-color: var(--gold-dim);
+    background: var(--surface2);
+    box-shadow: 0 0 12px var(--gold-glow);
+  }
+  .section-list-item.done { opacity: 0.35; }
+  .section-list-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--border);
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+  .section-list-item.active .section-list-dot { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+  .section-list-item.done .section-list-dot { background: var(--gold-dim); }
+  .section-list-name { flex: 1; font-size: 0.88rem; color: var(--text-mid); }
+  .section-list-item.active .section-list-name { color: var(--text); }
+  .section-list-dur { font-size: 0.82rem; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+  /* Timer controls */
+  .timer-controls {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .btn-control {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-mid);
+    font-family: 'Lato', sans-serif;
+    font-size: 0.82rem;
+    letter-spacing: 0.1em;
+    padding: 11px 28px;
+    border-radius: 8px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+  .btn-control:hover { border-color: var(--gold-dim); color: var(--gold); }
+  .btn-control.btn-reset {
+    border-color: #5a2e2e;
+    color: #c47a7a;
+  }
+  .btn-control.btn-reset:hover {
+    border-color: #8b3a3a;
+    color: #e09090;
+    background: rgba(139,58,58,0.12);
+  }
+  .btn-control.pause-resume {
+    background: var(--gold-dim);
+    border-color: var(--gold);
+    color: #0e0e0f;
+    font-weight: 400;
+    padding: 11px 36px;
+  }
+  .btn-control.pause-resume:hover {
+    background: var(--gold);
+    box-shadow: 0 4px 16px rgba(201,168,76,0.3);
+  }
+
+  /* Completion overlay */
+  .completion-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(14,14,15,0.92);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.8s ease;
+    text-align: center;
+    padding: 40px;
+  }
+  .completion-overlay.visible { opacity: 1; pointer-events: all; }
+  .completion-overlay h2 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(2rem, 6vw, 3.2rem);
+    color: var(--gold);
+    font-weight: 300;
+    letter-spacing: 0.12em;
+    margin-bottom: 12px;
+  }
+  .completion-overlay p {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    letter-spacing: 0.1em;
+    margin-bottom: 40px;
+  }
+  .completion-rings {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: -1;
+  }
+  .comp-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid var(--gold-dim);
+    opacity: 0;
+  }
+  .completion-overlay.visible .comp-ring:nth-child(1) {
+    width: 200px; height: 200px;
+    animation: expand 3s ease-out 0.2s forwards;
+  }
+  .completion-overlay.visible .comp-ring:nth-child(2) {
+    width: 200px; height: 200px;
+    animation: expand 3s ease-out 0.8s forwards;
+  }
+  .completion-overlay.visible .comp-ring:nth-child(3) {
+    width: 200px; height: 200px;
+    animation: expand 3s ease-out 1.4s forwards;
+  }
+  @keyframes expand {
+    0% { opacity: 0.5; transform: scale(0.3); }
+    100% { opacity: 0; transform: scale(3.5); }
+  }
+
+  /* Misc */
+  .divider {
+    width: 60px;
+    height: 1px;
+    background: var(--border);
+    margin: 0 auto 40px;
+  }
+
+  @media (max-width: 480px) {
+    .screen { padding: 30px 16px 50px; }
+    .section-time { flex-wrap: wrap; }
+    .breath-container { width: 190px; height: 190px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ SETUP SCREEN ══ -->
+<div class="screen active" id="setupScreen">
+  <div class="setup-header">
+    <h1>Meditation Timer</h1>
+    <p>Configure your session</p>
+  </div>
+  <div class="divider"></div>
+
+  <div class="sections-container" id="sectionsContainer"></div>
+
+  <div class="setup-actions">
+    <button class="btn btn-primary" id="startBtn">Begin Session</button>
+    <button class="btn btn-ghost" id="testGongBtn">Test Gong</button>
+  </div>
+</div>
+
+<!-- ══ TIMER SCREEN ══ -->
+<div class="screen" id="timerScreen">
+  <div class="timer-header">
+    <div class="session-label" id="sectionProgressLabel">Section 1 of 3</div>
+    <div class="section-name-display" id="sectionNameDisplay">Breathing</div>
+  </div>
+
+  <div class="breath-container" id="breathContainer">
+    <svg class="enso-svg" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 120 18 A 102 102 0 1 1 32 69"
+            fill="none" stroke="rgba(201,168,76,0.42)"
+            stroke-width="1.8" stroke-linecap="round"/>
+    </svg>
+    <div class="breath-ring"></div>
+    <div class="breath-ring"></div>
+    <div class="breath-ring"></div>
+    <div class="countdown-display" id="countdownDisplay">00:00</div>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progressBarFill"></div>
+    </div>
+  </div>
+
+  <div class="total-remaining" id="totalRemaining">Total remaining: 00:00</div>
+
+  <div class="zen-scene" id="zenScene"></div>
+
+  <div class="section-list" id="sectionList"></div>
+
+  <div class="timer-controls">
+    <button class="btn-control btn-reset" id="resetBtn">Reset All</button>
+    <button class="btn-control pause-resume" id="pauseResumeBtn">Pause</button>
+    <button class="btn-control" id="backToSetupBtn">Setup</button>
+  </div>
+</div>
+
+<!-- ══ COMPLETION OVERLAY ══ -->
+<div class="completion-overlay" id="completionOverlay">
+  <div class="completion-rings">
+    <div class="comp-ring"></div>
+    <div class="comp-ring"></div>
+    <div class="comp-ring"></div>
+  </div>
+  <h2>Session Complete</h2>
+  <p>Return when you are ready</p>
+  <button class="btn btn-primary" id="newSessionBtn">New Session</button>
+</div>
+
+<script>
+// ══ AUDIO ══
+let audioCtx = null;
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playGong() {
+  const ctx = getAudioCtx();
+  if (ctx.state === 'suspended') ctx.resume();
+
+  const now = ctx.currentTime;
+  const masterGain = ctx.createGain();
+  masterGain.connect(ctx.destination);
+
+  // Fundamental frequencies for a rich bowl sound
+  const partials = [
+    { freq: 110,  gain: 0.5,  decay: 5.0 },
+    { freq: 220,  gain: 0.35, decay: 4.5 },
+    { freq: 330,  gain: 0.25, decay: 3.8 },
+    { freq: 550,  gain: 0.18, decay: 3.2 },
+    { freq: 880,  gain: 0.10, decay: 2.5 },
+    { freq: 1320, gain: 0.06, decay: 1.8 },
+  ];
+
+  // Shimmer oscillator for modulation
+  const lfo = ctx.createOscillator();
+  const lfoGain = ctx.createGain();
+  lfo.frequency.value = 5.5;
+  lfoGain.gain.value = 1.2;
+  lfo.connect(lfoGain);
+  lfo.start(now);
+  lfo.stop(now + 6);
+
+  partials.forEach(({ freq, gain, decay }) => {
+    const osc = ctx.createOscillator();
+    const oscGain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+
+    // Slight frequency shimmer via LFO
+    lfoGain.connect(osc.frequency);
+
+    // Soft attack + exponential decay
+    oscGain.gain.setValueAtTime(0, now);
+    oscGain.gain.linearRampToValueAtTime(gain, now + 0.012);
+    oscGain.gain.exponentialRampToValueAtTime(0.0001, now + decay);
+
+    osc.connect(oscGain);
+    oscGain.connect(masterGain);
+
+    osc.start(now);
+    osc.stop(now + decay + 0.1);
+  });
+
+  // Extra sub rumble
+  const sub = ctx.createOscillator();
+  const subGain = ctx.createGain();
+  sub.type = 'sine';
+  sub.frequency.value = 55;
+  subGain.gain.setValueAtTime(0, now);
+  subGain.gain.linearRampToValueAtTime(0.3, now + 0.02);
+  subGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.5);
+  sub.connect(subGain);
+  subGain.connect(masterGain);
+  sub.start(now);
+  sub.stop(now + 2.6);
+
+  masterGain.gain.setValueAtTime(0.7, now);
+}
+
+// ══ STATE ══
+const DEFAULT_SECTIONS = [
+  { name: 'Breathing',     minutes: 5,  seconds: 0,  enabled: true  },
+  { name: 'Body Scan',     minutes: 10, seconds: 0,  enabled: true  },
+  { name: 'Deep Meditation', minutes: 15, seconds: 0, enabled: true },
+  { name: 'Return',        minutes: 5,  seconds: 0,  enabled: true  },
+];
+
+let sections = loadSections();
+// Migrate old localStorage that had 4th section disabled by default
+if (sections.length === 4 && sections[3].name === 'Return' && !sections[3].enabled) {
+  sections[3].enabled = true;
+  saveSections();
+}
+let timerState = null; // { sections, currentIdx, elapsed, totalElapsed, paused, interval }
+
+function loadSections() {
+  try {
+    const stored = localStorage.getItem('meditationSections');
+    if (stored) return JSON.parse(stored);
+  } catch(e) {}
+  return DEFAULT_SECTIONS.map(s => ({ ...s }));
+}
+
+function saveSections() {
+  localStorage.setItem('meditationSections', JSON.stringify(sections));
+}
+
+// ══ SETUP SCREEN ══
+function renderSetup() {
+  const container = document.getElementById('sectionsContainer');
+  container.innerHTML = '';
+
+  sections.forEach((sec, i) => {
+    const card = document.createElement('div');
+    card.className = 'section-card ' + (sec.enabled ? 'enabled' : 'disabled');
+    card.innerHTML = `
+      <div class="section-top">
+        <span class="section-num">${i + 1}</span>
+        <input class="section-name-input" type="text" value="${escHtml(sec.name)}"
+               placeholder="Section name" data-idx="${i}" data-field="name" maxlength="30">
+        <label class="toggle">
+          <input type="checkbox" ${sec.enabled ? 'checked' : ''} data-idx="${i}" data-field="enabled">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="section-time">
+        <div class="time-group">
+          <input class="time-input" type="number" min="0" max="99" value="${sec.minutes}"
+                 data-idx="${i}" data-field="minutes">
+          <span class="time-label">min</span>
+        </div>
+        <span class="time-sep">:</span>
+        <div class="time-group">
+          <input class="time-input" type="number" min="0" max="59" value="${pad(sec.seconds)}"
+                 data-idx="${i}" data-field="seconds">
+          <span class="time-label">sec</span>
+        </div>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+
+  updateStartBtn();
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+document.getElementById('sectionsContainer').addEventListener('input', e => {
+  const el = e.target;
+  const idx = parseInt(el.dataset.idx);
+  const field = el.dataset.field;
+  if (isNaN(idx) || !field) return;
+
+  if (field === 'name') {
+    sections[idx].name = el.value;
+  } else if (field === 'enabled') {
+    sections[idx].enabled = el.checked;
+    el.closest('.section-card').className = 'section-card ' + (el.checked ? 'enabled' : 'disabled');
+  } else if (field === 'minutes') {
+    sections[idx].minutes = Math.max(0, Math.min(99, parseInt(el.value) || 0));
+  } else if (field === 'seconds') {
+    sections[idx].seconds = Math.max(0, Math.min(59, parseInt(el.value) || 0));
+  }
+  saveSections();
+  updateStartBtn();
+});
+
+function updateStartBtn() {
+  const valid = sections.some(s => s.enabled && (s.minutes > 0 || s.seconds > 0));
+  document.getElementById('startBtn').disabled = !valid;
+}
+
+document.getElementById('testGongBtn').addEventListener('click', () => playGong());
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  const active = sections.filter(s => s.enabled && (s.minutes > 0 || s.seconds > 0));
+  if (!active.length) return;
+  startSession(active);
+});
+
+// ══ ZEN SCENES ══
+const ZEN_SCENES = [
+  // 0 — Bamboo grove
+  `<svg viewBox="0 0 300 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <line x1="30" y1="128" x2="270" y2="128" stroke="#8a6e2f" stroke-width="1" opacity="0.35"/>
+    <path d="M 95 128 L 95 5" stroke="#8a6e2f" stroke-width="9" stroke-linecap="round"/>
+    <line x1="89" y1="45" x2="101" y2="45" stroke="#c9a84c" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="89" y1="88" x2="101" y2="88" stroke="#c9a84c" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M 150 128 L 150 0" stroke="#8a6e2f" stroke-width="12" stroke-linecap="round"/>
+    <line x1="143" y1="38" x2="157" y2="38" stroke="#c9a84c" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="143" y1="78" x2="157" y2="78" stroke="#c9a84c" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="143" y1="112" x2="157" y2="112" stroke="#c9a84c" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M 202 128 L 202 18" stroke="#8a6e2f" stroke-width="8" stroke-linecap="round"/>
+    <line x1="197" y1="55" x2="207" y2="55" stroke="#c9a84c" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="197" y1="95" x2="207" y2="95" stroke="#c9a84c" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M 101 43 Q 128 25 145 12" stroke="#c9a84c" stroke-width="1.5" stroke-linecap="round" opacity="0.75"/>
+    <path d="M 143 76 Q 118 62 105 58" stroke="#c9a84c" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+    <path d="M 157 36 Q 180 22 196 18" stroke="#c9a84c" stroke-width="1.5" stroke-linecap="round" opacity="0.75"/>
+    <path d="M 207 53 Q 228 40 242 36" stroke="#c9a84c" stroke-width="1.5" stroke-linecap="round" opacity="0.65"/>
+    <path d="M 101 87 Q 82 78 68 76" stroke="#c9a84c" stroke-width="1.2" stroke-linecap="round" opacity="0.6"/>
+  </svg>`,
+
+  // 1 — Torii gate over water
+  `<svg viewBox="0 0 300 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <line x1="0" y1="102" x2="300" y2="102" stroke="#8a6e2f" stroke-width="1" opacity="0.4"/>
+    <path d="M 20 112 Q 45 107 70 112" stroke="#8a6e2f" stroke-width="0.8" opacity="0.3"/>
+    <path d="M 230 110 Q 255 105 280 110" stroke="#8a6e2f" stroke-width="0.8" opacity="0.3"/>
+    <path d="M 110 118 Q 130 114 150 118 Q 170 122 190 118" stroke="#8a6e2f" stroke-width="0.8" opacity="0.2"/>
+    <line x1="105" y1="20" x2="105" y2="102" stroke="#c9a84c" stroke-width="7" stroke-linecap="round"/>
+    <line x1="195" y1="20" x2="195" y2="102" stroke="#c9a84c" stroke-width="7" stroke-linecap="round"/>
+    <path d="M 78 28 Q 150 12 222 28" stroke="#c9a84c" stroke-width="8" stroke-linecap="round"/>
+    <line x1="88" y1="46" x2="212" y2="46" stroke="#c9a84c" stroke-width="5" stroke-linecap="round"/>
+    <line x1="88" y1="22" x2="110" y2="22" stroke="#c9a84c" stroke-width="3" stroke-linecap="round"/>
+    <line x1="190" y1="22" x2="212" y2="22" stroke="#c9a84c" stroke-width="3" stroke-linecap="round"/>
+    <line x1="105" y1="102" x2="105" y2="140" stroke="#8a6e2f" stroke-width="5" stroke-linecap="round" opacity="0.25"/>
+    <line x1="195" y1="102" x2="195" y2="140" stroke="#8a6e2f" stroke-width="5" stroke-linecap="round" opacity="0.25"/>
+    <path d="M 78 116 Q 150 130 222 116" stroke="#8a6e2f" stroke-width="6" stroke-linecap="round" opacity="0.2"/>
+    <line x1="88" y1="120" x2="212" y2="120" stroke="#8a6e2f" stroke-width="3" stroke-linecap="round" opacity="0.15"/>
+  </svg>`,
+
+  // 2 — Moon over mountains
+  `<svg viewBox="0 0 300 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="55" cy="22" r="1.2" fill="#c9a84c" opacity="0.55"/>
+    <circle cx="230" cy="15" r="1" fill="#c9a84c" opacity="0.45"/>
+    <circle cx="35" cy="40" r="0.8" fill="#c9a84c" opacity="0.4"/>
+    <circle cx="265" cy="38" r="1.2" fill="#c9a84c" opacity="0.5"/>
+    <circle cx="185" cy="10" r="0.8" fill="#c9a84c" opacity="0.4"/>
+    <circle cx="80" cy="8" r="1" fill="#c9a84c" opacity="0.45"/>
+    <circle cx="150" cy="46" r="36" fill="rgba(201,168,76,0.04)"/>
+    <circle cx="150" cy="46" r="26" stroke="#c9a84c" stroke-width="1.5" fill="rgba(201,168,76,0.07)"/>
+    <path d="M 0 100 L 55 55 L 100 80 L 145 40 L 190 70 L 240 50 L 285 68 L 300 62 L 300 140 L 0 140 Z" fill="#161618" stroke="#2a2a2e" stroke-width="0.8"/>
+    <path d="M 0 125 L 40 95 L 80 112 L 115 88 L 155 105 L 200 82 L 245 100 L 280 86 L 300 94 L 300 140 L 0 140 Z" fill="#0e0e0f" stroke="#1e1e21" stroke-width="0.8"/>
+    <line x1="150" y1="128" x2="150" y2="140" stroke="#c9a84c" stroke-width="3" opacity="0.12"/>
+    <line x1="140" y1="132" x2="160" y2="132" stroke="#c9a84c" stroke-width="1.5" opacity="0.1"/>
+  </svg>`,
+
+  // 3 — Sakura branch with falling petals
+  `<svg viewBox="0 0 300 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M 0 135 Q 70 105 140 65 Q 190 40 260 15" stroke="#8a6e2f" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M 75 102 Q 90 80 108 62" stroke="#8a6e2f" stroke-width="2" stroke-linecap="round"/>
+    <path d="M 140 65 Q 148 45 152 22" stroke="#8a6e2f" stroke-width="2" stroke-linecap="round"/>
+    <path d="M 200 43 Q 212 28 222 18" stroke="#8a6e2f" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="108" cy="55" r="5" fill="rgba(201,168,76,0.2)" stroke="#c9a84c" stroke-width="0.8"/>
+    <circle cx="116" cy="58" r="5" fill="rgba(201,168,76,0.2)" stroke="#c9a84c" stroke-width="0.8"/>
+    <circle cx="113" cy="48" r="5" fill="rgba(201,168,76,0.2)" stroke="#c9a84c" stroke-width="0.8"/>
+    <circle cx="101" cy="50" r="5" fill="rgba(201,168,76,0.2)" stroke="#c9a84c" stroke-width="0.8"/>
+    <circle cx="100" cy="61" r="4.5" fill="rgba(201,168,76,0.2)" stroke="#c9a84c" stroke-width="0.8"/>
+    <circle cx="109" cy="55" r="1.5" fill="#c9a84c" opacity="0.7"/>
+    <circle cx="152" cy="15" r="5" fill="rgba(201,168,76,0.22)" stroke="#c9a84c" stroke-width="0.8"/>
+    <circle cx="160" cy="18" r="5" fill="rgba(201,168,76,0.22)" stroke="#c9a84c" stroke-width="0.8"/>
+    <circle cx="157" cy="9"  r="4.5" fill="rgba(201,168,76,0.22)" stroke="#c9a84c" stroke-width="0.8"/>
+    <circle cx="145" cy="11" r="4.5" fill="rgba(201,168,76,0.22)" stroke="#c9a84c" stroke-width="0.8"/>
+    <circle cx="144" cy="21" r="5" fill="rgba(201,168,76,0.22)" stroke="#c9a84c" stroke-width="0.8"/>
+    <circle cx="152" cy="15" r="1.5" fill="#c9a84c" opacity="0.7"/>
+    <circle cx="222" cy="12" r="4.5" fill="rgba(201,168,76,0.2)" stroke="#c9a84c" stroke-width="0.8"/>
+    <circle cx="229" cy="15" r="4.5" fill="rgba(201,168,76,0.2)" stroke="#c9a84c" stroke-width="0.8"/>
+    <circle cx="226" cy="7"  r="4"   fill="rgba(201,168,76,0.2)" stroke="#c9a84c" stroke-width="0.8"/>
+    <circle cx="215" cy="10" r="4"   fill="rgba(201,168,76,0.2)" stroke="#c9a84c" stroke-width="0.8"/>
+    <circle cx="222" cy="12" r="1.5" fill="#c9a84c" opacity="0.7"/>
+    <circle cx="260" cy="15" r="3.5" fill="rgba(201,168,76,0.18)" stroke="#c9a84c" stroke-width="0.8"/>
+    <ellipse cx="185" cy="88" rx="5"   ry="3.5" fill="rgba(201,168,76,0.28)" transform="rotate(-25 185 88)"/>
+    <ellipse cx="240" cy="75" rx="4.5" ry="3"   fill="rgba(201,168,76,0.22)" transform="rotate(15 240 75)"/>
+    <ellipse cx="60"  cy="118" rx="4"  ry="2.8" fill="rgba(201,168,76,0.2)"  transform="rotate(40 60 118)"/>
+    <ellipse cx="275" cy="55" rx="4"   ry="2.8" fill="rgba(201,168,76,0.25)" transform="rotate(-15 275 55)"/>
+    <ellipse cx="30"  cy="100" rx="3.5" ry="2.5" fill="rgba(201,168,76,0.18)" transform="rotate(60 30 100)"/>
+  </svg>`,
+];
+
+function updateZenScene(idx) {
+  const scene = document.getElementById('zenScene');
+  scene.classList.remove('visible');
+  setTimeout(() => {
+    scene.innerHTML = ZEN_SCENES[idx % ZEN_SCENES.length];
+    requestAnimationFrame(() => scene.classList.add('visible'));
+  }, 400);
+}
+
+// ══ TIMER ══
+function startSession(activeSections) {
+  if (timerState && timerState.interval) clearInterval(timerState.interval);
+
+  timerState = {
+    sections: activeSections.map(s => ({
+      name: s.name,
+      total: s.minutes * 60 + s.seconds,
+    })),
+    currentIdx: 0,
+    sectionElapsed: 0,
+    paused: false,
+    interval: null,
+  };
+
+  showScreen('timerScreen');
+  renderSectionList();
+  updateTimerDisplay();
+  updateZenScene(0);
+  playGong();
+  timerState.interval = setInterval(tick, 1000);
+}
+
+function tick() {
+  if (timerState.paused) return;
+
+  timerState.sectionElapsed++;
+  const cur = timerState.sections[timerState.currentIdx];
+
+  if (timerState.sectionElapsed >= cur.total) {
+    // Section complete
+    playGong();
+    timerState.currentIdx++;
+
+    if (timerState.currentIdx >= timerState.sections.length) {
+      // All done
+      clearInterval(timerState.interval);
+      timerState.interval = null;
+      timerState.sectionElapsed = cur.total;
+      updateTimerDisplay();
+      setTimeout(() => showCompletion(), 1200);
+      return;
+    }
+    timerState.sectionElapsed = 0;
+    updateZenScene(timerState.currentIdx);
+    renderSectionList();
+  }
+  updateTimerDisplay();
+}
+
+function updateTimerDisplay() {
+  const state = timerState;
+  const cur = state.sections[state.currentIdx] || state.sections[state.sections.length - 1];
+  const sectionRemaining = Math.max(0, cur.total - state.sectionElapsed);
+  const total = state.sections.length;
+  const idx = Math.min(state.currentIdx, total - 1);
+
+  document.getElementById('sectionProgressLabel').textContent =
+    `Section ${idx + 1} of ${total}`;
+  document.getElementById('sectionNameDisplay').textContent = cur.name;
+  document.getElementById('countdownDisplay').textContent = formatTime(sectionRemaining);
+
+  const pct = cur.total > 0 ? (state.sectionElapsed / cur.total) * 100 : 0;
+  document.getElementById('progressBarFill').style.width = Math.min(100, pct) + '%';
+
+  // Total remaining
+  let totalRemaining = sectionRemaining;
+  for (let i = idx + 1; i < state.sections.length; i++) {
+    totalRemaining += state.sections[i].total;
+  }
+  document.getElementById('totalRemaining').textContent =
+    'Total remaining: ' + formatTime(totalRemaining);
+
+  // Update section list highlights
+  document.querySelectorAll('.section-list-item').forEach((el, i) => {
+    el.classList.toggle('active', i === idx);
+    el.classList.toggle('done', i < idx);
+  });
+}
+
+function renderSectionList() {
+  const list = document.getElementById('sectionList');
+  list.innerHTML = '';
+  timerState.sections.forEach((sec, i) => {
+    const item = document.createElement('div');
+    item.className = 'section-list-item' +
+      (i === timerState.currentIdx ? ' active' : '') +
+      (i < timerState.currentIdx ? ' done' : '');
+    item.innerHTML = `
+      <div class="section-list-dot"></div>
+      <span class="section-list-name">${escHtml(sec.name)}</span>
+      <span class="section-list-dur">${formatTime(sec.total)}</span>
+    `;
+    list.appendChild(item);
+  });
+}
+
+document.getElementById('pauseResumeBtn').addEventListener('click', () => {
+  if (!timerState) return;
+  timerState.paused = !timerState.paused;
+  document.getElementById('pauseResumeBtn').textContent = timerState.paused ? 'Resume' : 'Pause';
+  document.getElementById('breathContainer').classList.toggle('breath-paused', timerState.paused);
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if (!timerState) return;
+  clearInterval(timerState.interval);
+  timerState.currentIdx = 0;
+  timerState.sectionElapsed = 0;
+  timerState.paused = false;
+  document.getElementById('pauseResumeBtn').textContent = 'Pause';
+  document.getElementById('breathContainer').classList.remove('breath-paused');
+  updateZenScene(0);
+  renderSectionList();
+  updateTimerDisplay();
+  timerState.interval = setInterval(tick, 1000);
+});
+
+document.getElementById('backToSetupBtn').addEventListener('click', () => {
+  if (timerState && timerState.interval) {
+    clearInterval(timerState.interval);
+    timerState.interval = null;
+  }
+  timerState = null;
+  showScreen('setupScreen');
+});
+
+document.getElementById('newSessionBtn').addEventListener('click', () => {
+  document.getElementById('completionOverlay').classList.remove('visible');
+  if (timerState && timerState.interval) clearInterval(timerState.interval);
+  timerState = null;
+  showScreen('setupScreen');
+});
+
+// ══ COMPLETION ══
+function showCompletion() {
+  document.getElementById('completionOverlay').classList.add('visible');
+}
+
+// ══ SCREEN TRANSITIONS ══
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => {
+    if (s.id === id) return;
+    s.classList.remove('visible');
+    setTimeout(() => {
+      s.classList.remove('active');
+    }, 600);
+  });
+  const next = document.getElementById(id);
+  next.classList.add('active');
+  requestAnimationFrame(() => requestAnimationFrame(() => next.classList.add('visible')));
+}
+
+// ══ UTILITIES ══
+function pad(n) { return String(n).padStart(2, '0'); }
+function formatTime(s) {
+  const m = Math.floor(s / 60);
+  return pad(m) + ':' + pad(s % 60);
+}
+
+// ══ INIT ══
+renderSetup();
+setTimeout(() => document.getElementById('setupScreen').classList.add('visible'), 50);
+</script>
+</body>
+</html>
